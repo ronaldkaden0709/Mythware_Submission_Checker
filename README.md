@@ -157,7 +157,7 @@ exe 同目錄的 `submission_checker_settings.json`：
 
 啟動時若 `auto_check_update` 為 `true`，背景檢查到新版本才會彈窗問是否更新，可選「否」略過，之後仍可手動更新。檢查失敗不會打擾使用者。
 
-> v3.2 已推送到 GitHub Release，程式內「檢查更新」可抓到新版。
+> v3.2 已推送到 [GitHub Release](https://github.com/ronaldkaden0709/Mythware_Submission_Checker/releases/tag/v3.2)，程式內「檢查更新」可抓到新版。
 
 
 
