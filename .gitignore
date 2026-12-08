@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Build artifacts
+build/
+build_*/
+dist/
+dist_*/
+spec/
+spec_*/
+*.spec
+
+# Screenshots / previews
+*.png
+
+# Local settings (contains personal paths)
+src/submission_checker_settings.json
+submission_checker_settings.json
+
+# Git
+.git/
