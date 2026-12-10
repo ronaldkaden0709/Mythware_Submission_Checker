@@ -2,7 +2,7 @@
 
 一個給老師用的桌面工具：掃描極域電子教室收集到的作業資料夾，對照機器清單，即時顯示誰已交、誰未交、哪些檔案格式錯誤，並可通知老師檢查異常檔名。
 
-- **版本：** v3.2
+- **版本：** v3.3
 - **平台：** Windows 10 / 11（單一 exe，免安裝）
 - **介面：** 繁體中文／英文，可即時切換
 
@@ -16,6 +16,8 @@
 - **異常通知**：發現無法識別的檔名時彈窗通知老師，可選播放提示音
 - **格式檢查**：可限定接受的副檔名（Word／Excel／PPT／PDF／圖片／壓縮／TXT 或自訂）
 - **自動刷新**：可設定間隔秒數，資料夾內容有變動才重新檢查
+- **考試計時模式**：老師可啟用考試模式並設定時長（1–300 分鐘），標題列顯示紅色倒數，時間到自動提醒；考試模式下強制靜音，避免干擾
+- **機器名稱產生器**：可選 A–Z 字母＋數字範圍一次產生清單（如 A01–A30），亦可手動輸入或從檔案載入
 - **雙語介面**：標題列下拉即時切換中文／英文，所有文字、報告、CSV 表頭同步切換
 - **統計報告**：分頁顯示完整明細，可一鍵匯出 CSV
 - **自動更新**：支援 GitHub／網址／本機資料夾三種更新來源，啟動時可選擇是否更新
@@ -76,10 +78,11 @@
 | 卡片      | 用途                         |
 | ------- | -------------------------- |
 | ① 提交資料夾 | 選擇作業資料夾（唯讀路径欄＋選擇按鈕）        |
-| ② 機器清單  | 輸入期望收到的機器名稱，每行一個           |
+| ② 機器清單  | 輸入期望收到的機器名稱，每行一個；或用 A–Z＋數字範圍一次產生 |
 | ③ 格式檢查  | 開關格式檢查、快速選擇常用副檔名、自訂允許清單    |
 | ④ 自動刷新  | 開關自動刷新、設定間隔秒數、異常通知與提示音     |
-| ⑤ 軟件更新  | 選擇更新來源（GitHub／網址／資料夾）並檢查更新 |
+| ⑤ 考試計時  | 開關考試模式（強制靜音）、設定時長、開始／停止計時 |
+| ⑥ 軟件更新  | 選擇更新來源（GitHub／網址／資料夾）並檢查更新 |
 
 底部固定三個按鈕：**檢查誰沒交**、**匯出 CSV**、**儲存設定**（不隨控制台捲動）。
 
@@ -126,7 +129,12 @@ exe 同目錄的 `submission_checker_settings.json`：
   "auto_check_update": true,
   "alert_unknown": true,
   "sound_alert": false,
-  "language": "zh"
+  "language": "zh",
+  "exam_mode": false,
+  "exam_minutes": 60,
+  "machine_letter": "A",
+  "machine_range_start": 1,
+  "machine_range_end": 30
 }
 ```
 
@@ -142,6 +150,11 @@ exe 同目錄的 `submission_checker_settings.json`：
 | `alert_unknown`     | 無法識別檔案時通知老師             | `true`       |
 | `sound_alert`       | 通知時播放提示音                | `false`      |
 | `language`          | `zh`／`en`               | `zh`         |
+| `exam_mode`         | 考試模式（強制靜音、顯示倒數）        | `false`      |
+| `exam_minutes`      | 考試時長（分鐘）                | `60`         |
+| `machine_letter`    | 產生器的字母（A–Z）             | `A`          |
+| `machine_range_start` | 產生器數字起始               | `1`          |
+| `machine_range_end` | 產生器數字結束                 | `30`         |
 
 提示音是內嵌在 exe 裡的 `src/alert.mp3`（約 2.7 秒語音），不用另外帶音效檔。
 
@@ -149,7 +162,7 @@ exe 同目錄的 `submission_checker_settings.json`：
 
 ## 自動更新
 
-「⑤ 軟件更新」支援三種來源：
+「⑥ 軟件更新」支援三種來源：
 
 - **GitHub**：填 `用戶名/倉庫名`（例如 `ronaldkaden0709/Mythware_Submission_Checker`），程式會抓最新 release
 - **網址**：填 `version.txt` 的完整網址，內容第一行是版本號，第二行是 exe 下載網址
@@ -157,7 +170,7 @@ exe 同目錄的 `submission_checker_settings.json`：
 
 啟動時若 `auto_check_update` 為 `true`，背景檢查到新版本才會彈窗問是否更新，可選「否」略過，之後仍可手動更新。檢查失敗不會打擾使用者。
 
-> v3.2 已推送到 [GitHub Release](https://github.com/ronaldkaden0709/Mythware_Submission_Checker/releases/tag/v3.2)，程式內「檢查更新」可抓到新版。
+> v3.3 已推送到 [GitHub Release](https://github.com/ronaldkaden0709/Mythware_Submission_Checker/releases/tag/v3.3)，程式內「檢查更新」可抓到新版。
 
 
 

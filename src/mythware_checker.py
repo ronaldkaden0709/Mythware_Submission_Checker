@@ -17,7 +17,7 @@ import threading
 import urllib.request
 import urllib.parse
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -27,7 +27,7 @@ from i18n import tr, set_lang, get_lang
 
 
 APP_NAME = "極域提交檢查工具"
-APP_VERSION = "3.2"
+APP_VERSION = "3.3"
 EXE_NAME = "Mythware_Submission_Checker.exe"
 SETTINGS_FILE = "submission_checker_settings.json"
 
@@ -52,6 +52,11 @@ DEFAULT_SETTINGS = {
     "alert_unknown": True,
     "sound_alert": False,
     "language": "zh",
+    "exam_mode": False,
+    "exam_minutes": 60,
+    "machine_letter": "A",
+    "machine_range_start": 1,
+    "machine_range_end": 30,
 }
 
 
@@ -416,6 +421,16 @@ class SubmissionCheckerApp:
         self.language_var = tk.StringVar(value="English" if get_lang() == "en" else "中文")
         self.alert_unknown_var = tk.BooleanVar(value=bool(self.settings.get("alert_unknown", True)))
         self.sound_alert_var = tk.BooleanVar(value=bool(self.settings.get("sound_alert", False)))
+        self.exam_mode_var = tk.BooleanVar(value=bool(self.settings.get("exam_mode", False)))
+        self.exam_minutes_var = tk.IntVar(value=int(self.settings.get("exam_minutes", 60) or 60))
+        self.machine_letter_var = tk.StringVar(value=self.settings.get("machine_letter", "A") or "A")
+        self.machine_start_var = tk.IntVar(value=int(self.settings.get("machine_range_start", 1) or 1))
+        self.machine_end_var = tk.IntVar(value=int(self.settings.get("machine_range_end", 30) or 30))
+        # 考試計時狀態
+        self.exam_running = False
+        self.exam_end_time = None
+        self.exam_timer = None
+        self.exam_countdown_var = tk.StringVar(value="")
         self.status_var = tk.StringVar(value=tr("就緒"))
         self.banner_var = tk.StringVar(value=tr("尚未檢查"))
         self.count_vars = {
@@ -520,7 +535,7 @@ class SubmissionCheckerApp:
         tk.Label(title_box, text=tr("Mythware Submission Checker  ·  繳交情況一目了然"),
                  bg=NAVY, fg="#cbd5e1", font=("Microsoft JhengHei", 9)).pack(anchor="w", pady=(4, 0))
 
-        # 中：未交機器 banner（自動填充剩餘寬度）
+        # 中：未交機器 banner（自動填充剩餘寬度）+ 考試倒數
         banner_box = tk.Frame(header, bg=NAVY2)
         banner_box.pack(side="left", fill="both", expand=True, padx=20, pady=14)
         tk.Label(banner_box, text=tr("未交機器"), bg=NAVY2, fg="#93c5fd",
@@ -534,7 +549,13 @@ class SubmissionCheckerApp:
         # 右：語言 + 版本 + 狀態
         status_box = tk.Frame(header, bg=NAVY)
         status_box.pack(side="right", fill="y", padx=(0, 20), pady=14)
+        self.exam_countdown_label = tk.Label(status_box, textvariable=self.exam_countdown_var,
+                                             bg="#7f1d1d", fg="white",
+                                             font=("Consolas", 16, "bold"), padx=10, pady=2)
+        self.exam_countdown_label.pack(anchor="e", pady=(0, 4))
+        self.exam_countdown_label.pack_forget()
         lang_box = tk.Frame(status_box, bg=NAVY)
+        self.lang_box_ref = lang_box
         lang_box.pack(anchor="e", pady=(0, 4))
         tk.Label(lang_box, text="語言 / Language", bg=NAVY, fg="#93c5fd",
                  font=("Microsoft JhengHei", 9)).pack(side="left", padx=(0, 6))
@@ -632,6 +653,30 @@ class SubmissionCheckerApp:
         if value:
             self.machine_text.insert("1.0", value)
         self.machine_text.config(undo=True)
+
+        # 產生器：A-Z 字母 + 數字範圍
+        gen_box = ttk.Frame(body, style="Card.TFrame")
+        gen_box.pack(fill="x", pady=(8, 0))
+        tk.Label(gen_box, text=tr("產生機器名稱："), bg=CARD, fg="#374151",
+                 font=("Microsoft JhengHei", 9)).pack(anchor="w", pady=(0, 4))
+        gen_row = ttk.Frame(gen_box, style="Card.TFrame")
+        gen_row.pack(fill="x")
+        self.machine_letter_combo = ttk.Combobox(
+            gen_row, textvariable=self.machine_letter_var,
+            values=[chr(c) for c in range(ord("A"), ord("Z") + 1)],
+            state="readonly", width=3)
+        self.machine_letter_combo.pack(side="left")
+        tk.Label(gen_row, text=tr("從"), bg=CARD, fg="#374151",
+                 font=("Microsoft JhengHei", 9)).pack(side="left", padx=(6, 2))
+        ttk.Spinbox(gen_row, from_=0, to=999, width=5,
+                    textvariable=self.machine_start_var).pack(side="left")
+        tk.Label(gen_row, text=tr("到"), bg=CARD, fg="#374151",
+                 font=("Microsoft JhengHei", 9)).pack(side="left", padx=(6, 2))
+        ttk.Spinbox(gen_row, from_=0, to=999, width=5,
+                    textvariable=self.machine_end_var).pack(side="left")
+        ttk.Button(gen_row, text=tr("產生"), style="Ghost.TButton",
+                   command=self.generate_machine_names).pack(side="left", padx=(8, 0))
+
         machine_row = ttk.Frame(body, style="Card.TFrame")
         machine_row.pack(fill="x", pady=(8, 0))
         ttk.Button(machine_row, text=tr("從檔案載入"), style="Ghost.TButton",
@@ -676,12 +721,34 @@ class SubmissionCheckerApp:
         alert_row.pack(fill="x", pady=(10, 0))
         ttk.Checkbutton(alert_row, text=tr("發現無法識別檔案時通知老師"),
                         variable=self.alert_unknown_var).pack(anchor="w")
-        ttk.Checkbutton(alert_row, text=tr("同時發出提示音"),
-                        variable=self.sound_alert_var).pack(anchor="w", pady=(4, 0))
+        self.sound_alert_cb = ttk.Checkbutton(alert_row, text=tr("同時發出提示音"),
+                                              variable=self.sound_alert_var)
+        self.sound_alert_cb.pack(anchor="w", pady=(4, 0))
         tk.Label(alert_row, text=tr("（無法識別 = 檔名沒有正確的 (機器名稱)_ 格式）"),
                  bg=CARD, fg=MUTED, font=("Microsoft JhengHei", 9)).pack(anchor="w", pady=(4, 0))
 
-        # 5. 軟體更新
+        # 6. 考試計時模式
+        body = self._card(parent, tr("⑥ 考試計時模式"), CARD, NAVY)
+        ttk.Checkbutton(body, text=tr("啟用考試模式"),
+                        variable=self.exam_mode_var,
+                        command=self.toggle_exam_mode).pack(anchor="w")
+        tk.Label(body, text=tr("（考試模式下不會發出無法識別提示音）"),
+                 bg=CARD, fg=MUTED, font=("Microsoft JhengHei", 9)).pack(anchor="w", pady=(2, 0))
+        exam_row = ttk.Frame(body, style="Card.TFrame")
+        exam_row.pack(fill="x", pady=(8, 0))
+        tk.Label(exam_row, text=tr("考試時長（分鐘）："), bg=CARD, fg="#374151",
+                 font=("Microsoft JhengHei", 10)).pack(side="left")
+        ttk.Spinbox(exam_row, from_=1, to=300, width=6,
+                    textvariable=self.exam_minutes_var).pack(side="left", padx=(4, 8))
+        self.exam_start_btn = ttk.Button(exam_row, text=tr("開始計時"),
+                                         style="Ghost.TButton", command=self.start_exam_timer)
+        self.exam_start_btn.pack(side="left", padx=(0, 4))
+        self.exam_stop_btn = ttk.Button(exam_row, text=tr("停止計時"),
+                                        style="Ghost.TButton", command=self.stop_exam_timer,
+                                        state="disabled")
+        self.exam_stop_btn.pack(side="left")
+
+        # 7. 軟體更新
         body = self._card(parent, tr("⑤ 軟件更新"), CARD, NAVY)
         src_row = ttk.Frame(body, style="Card.TFrame")
         src_row.pack(fill="x")
@@ -820,6 +887,15 @@ class SubmissionCheckerApp:
         allowed_text = self.ext_var.get()
         check_fmt = bool(self.check_format_var.get())
         was_auto = self.auto_running
+        # 考試計時狀態：切換語言時保留剩餘時間
+        exam_was_running = self.exam_running
+        exam_remaining = (self.exam_end_time - datetime.now()).total_seconds() if exam_was_running and self.exam_end_time else None
+        if self.exam_timer:
+            try:
+                self.root.after_cancel(self.exam_timer)
+            except Exception:
+                pass
+            self.exam_timer = None
         if was_auto:
             self.stop_auto_update()
         # 銷毀所有子控件並重建
@@ -834,6 +910,14 @@ class SubmissionCheckerApp:
         if machines:
             self.machine_text.insert("1.0", machines)
         self._toggle_format()
+        self.toggle_exam_mode()  # 重建後重新套用考試模式（停用提示音 checkbox）
+        if exam_was_running and exam_remaining is not None:
+            self.exam_running = True
+            self.exam_end_time = datetime.now() + timedelta(seconds=exam_remaining)
+            self.exam_countdown_label.pack(anchor="e", before=getattr(self, "lang_box_ref", None), pady=(0, 4))
+            self.exam_start_btn.configure(state="disabled")
+            self.exam_stop_btn.configure(state="normal")
+            self._exam_tick()
         if last:
             self.last_result = last
             self._update_trees(last)
@@ -843,6 +927,106 @@ class SubmissionCheckerApp:
         if was_auto:
             self.auto_var.set(True)
             self.start_auto_update()
+
+    # ---- 機器名稱產生器 ----
+    def generate_machine_names(self):
+        """依 A-Z 字母 + 數字範圍產生機器清單（寫入文字框，可再手動修改）。"""
+        letter = (self.machine_letter_var.get() or "A").strip().upper()[:1]
+        try:
+            start = int(self.machine_start_var.get())
+            end = int(self.machine_end_var.get())
+        except (ValueError, tk.TclError):
+            messagebox.showwarning(tr("警告"), tr("起始數字不能大於結束數字。"))
+            return
+        if start > end:
+            messagebox.showwarning(tr("警告"), tr("起始數字不能大於結束數字。"))
+            return
+        width = max(2, len(str(end)))
+        names = ["%s%s" % (letter, str(i).zfill(width)) for i in range(start, end + 1)]
+        names_text = "\n".join(names)
+        self.machine_text.delete("1.0", "end")
+        self.machine_text.insert("1.0", names_text)
+        self.machine_text_value.set(names_text)
+        self.status_var.set(tr("已產生 %d 個機器名稱：%s ~ %s") % (len(names), names[0], names[-1]))
+
+    # ---- 考試計時模式 ----
+    def toggle_exam_mode(self):
+        """考試模式：停用提示音（強制靜音），關閉時復原。"""
+        if self.exam_mode_var.get():
+            self.sound_alert_var.set(False)
+            try:
+                self.sound_alert_cb.configure(state="disabled")
+            except Exception:
+                pass
+            self.status_var.set(tr("考試模式已開啟（提示音已停用）"))
+        else:
+            self.stop_exam_timer()
+            try:
+                self.sound_alert_cb.configure(state="normal")
+            except Exception:
+                pass
+            self.status_var.set(tr("考試模式已關閉"))
+
+    def start_exam_timer(self):
+        if not self.exam_mode_var.get():
+            messagebox.showwarning(tr("警告"), tr("請先啟用考試模式。"))
+            return
+        try:
+            minutes = int(self.exam_minutes_var.get())
+        except (ValueError, tk.TclError):
+            minutes = 60
+        minutes = max(1, min(300, minutes))
+        self.exam_minutes_var.set(minutes)
+        self.exam_end_time = datetime.now() + timedelta(minutes=minutes)
+        self.exam_running = True
+        self.exam_countdown_label.pack(anchor="e", before=getattr(self, "lang_box_ref", None), pady=(0, 4))
+        self.exam_start_btn.configure(state="disabled")
+        self.exam_stop_btn.configure(state="normal")
+        self.status_var.set(tr("考試已開始：%d 分鐘") % minutes)
+        self._exam_tick()
+
+    def stop_exam_timer(self):
+        self.exam_running = False
+        self.exam_end_time = None
+        if self.exam_timer:
+            try:
+                self.root.after_cancel(self.exam_timer)
+            except Exception:
+                pass
+            self.exam_timer = None
+        self.exam_countdown_var.set("")
+        try:
+            self.exam_countdown_label.pack_forget()
+            self.exam_start_btn.configure(state="normal")
+            self.exam_stop_btn.configure(state="disabled")
+        except Exception:
+            pass
+        self.status_var.set(tr("考試計時已停止"))
+
+    def _exam_tick(self):
+        if not self.exam_running or self.exam_end_time is None:
+            return
+        remaining = (self.exam_end_time - datetime.now()).total_seconds()
+        if remaining <= 0:
+            self.exam_countdown_var.set("00:00")
+            self.exam_running = False
+            if self.exam_timer:
+                try:
+                    self.root.after_cancel(self.exam_timer)
+                except Exception:
+                    pass
+                self.exam_timer = None
+            try:
+                self.exam_start_btn.configure(state="normal")
+                self.exam_stop_btn.configure(state="disabled")
+            except Exception:
+                pass
+            messagebox.showinfo(tr("考試計時"), tr("考試時間結束！"))
+            return
+        mins = int(remaining // 60)
+        secs = int(remaining % 60)
+        self.exam_countdown_var.set("%02d:%02d" % (mins, secs))
+        self.exam_timer = self.root.after(500, self._exam_tick)
 
     def _apply_preset(self, exts):
         self.ext_var.set(exts)
@@ -929,7 +1113,9 @@ class SubmissionCheckerApp:
         return os.path.join(base, "alert.mp3")
 
     def _play_alert_sound(self):
-        """播放內建 mp3 提示音（Windows MCI，不需額外套件）。"""
+        """播放內建 mp3 提示音（Windows MCI，不需額外套件）。考試模式一律靜音。"""
+        if self.exam_mode_var.get():
+            return
         path = self._alert_sound_path()
         if not os.path.isfile(path):
             return
@@ -953,8 +1139,8 @@ class SubmissionCheckerApp:
             pass
 
     def _notify_unknown(self, unknown_files):
-        """通知老師檢查無法識別的檔案，可選提示音。"""
-        if self.sound_alert_var.get():
+        """通知老師檢查無法識別的檔案，可選提示音。考試模式不發出提示音。"""
+        if self.sound_alert_var.get() and not self.exam_mode_var.get():
             self._play_alert_sound()
         sample = "\n".join("  • " + f for f in unknown_files[:12])
         more = tr("\n  … 還有 %d 個") % (len(unknown_files) - 12) if len(unknown_files) > 12 else ""
@@ -1158,6 +1344,11 @@ class SubmissionCheckerApp:
             "alert_unknown": bool(self.alert_unknown_var.get()),
             "sound_alert": bool(self.sound_alert_var.get()),
             "language": "en" if get_lang() == "en" else "zh",
+            "exam_mode": bool(self.exam_mode_var.get()),
+            "exam_minutes": int(self.exam_minutes_var.get()),
+            "machine_letter": self.machine_letter_var.get(),
+            "machine_range_start": int(self.machine_start_var.get()),
+            "machine_range_end": int(self.machine_end_var.get()),
         }
         if save_settings(data):
             self.settings = data
@@ -1294,9 +1485,15 @@ class SubmissionCheckerApp:
 
     def on_close(self):
         self.auto_running = False
+        self.exam_running = False
         if self.auto_timer:
             try:
                 self.root.after_cancel(self.auto_timer)
+            except Exception:
+                pass
+        if self.exam_timer:
+            try:
+                self.root.after_cancel(self.exam_timer)
             except Exception:
                 pass
         self.root.destroy()
