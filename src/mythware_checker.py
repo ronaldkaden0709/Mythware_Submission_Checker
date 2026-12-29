@@ -27,7 +27,7 @@ from i18n import tr, set_lang, get_lang
 
 
 APP_NAME = "極域提交檢查工具"
-APP_VERSION = "3.3"
+APP_VERSION = "3.4"
 EXE_NAME = "Mythware_Submission_Checker.exe"
 SETTINGS_FILE = "submission_checker_settings.json"
 
@@ -40,6 +40,33 @@ PRESET_EXTS = (
     (tr("壓縮"), ".zip,.rar"),
     ("TXT", ".txt"),
 )
+
+# 測考規則預設值（老師可自行修改，中英分開儲存）
+DEFAULT_EXAM_RULES_ZH = "\n".join([
+    "電腦必須保持靜音，違者按測考違規處理。",
+    "禁止偷看他人屏幕或交頭接耳，違者按測考違規處理。",
+    "禁止使用手機、智能手錶或其他電子通訊裝置，違者按測考違規處理。",
+    "禁止攜帶或查閱未經許可的書籍、筆記及任何資料，違者按測考違規處理。",
+    "必須獨立作答，不得抄襲、傳遞答案或協助他人作答，違者按測考違規處理。",
+    "不得擅自離開座位；如有需要，請舉手示意監考老師。",
+    "未經許可不得使用 USB 手指、雲端硬碟或其他檔案傳輸工具，違者按測考違規處理。",
+    "請按指定檔名格式及時提交檔案，格式錯誤或逾期提交可能視為未交並按測考違規處理。",
+    "考試時間結束後請立即停止作答，留在原位等候老師指示。",
+    "必須遵守監考老師的一切指示。",
+])
+
+DEFAULT_EXAM_RULES_EN = "\n".join([
+    "All computers must remain muted. Violators will be dealt with as exam misconduct.",
+    "Do not look at other students' screens or whisper. Violators will be dealt with as exam misconduct.",
+    "Mobile phones, smartwatches and other electronic communication devices are prohibited. Violators will be dealt with as exam misconduct.",
+    "Unauthorised books, notes and reference materials are prohibited. Violators will be dealt with as exam misconduct.",
+    "Work independently. Copying, sharing answers or helping others is prohibited and will be dealt with as exam misconduct.",
+    "Do not leave your seat without permission. Raise your hand if you need assistance.",
+    "USB drives, cloud storage and other file-transfer tools are prohibited unless authorised. Violators will be dealt with as exam misconduct.",
+    "Submit your file on time using the required filename format. Incorrect or late submissions may be treated as missing or as exam misconduct.",
+    "Stop writing immediately when time is up and remain seated until instructed.",
+    "Follow all instructions given by the invigilating teacher.",
+])
 
 DEFAULT_SETTINGS = {
     "folder": "",
@@ -57,6 +84,8 @@ DEFAULT_SETTINGS = {
     "machine_letter": "A",
     "machine_range_start": 1,
     "machine_range_end": 30,
+    "exam_rules_zh": DEFAULT_EXAM_RULES_ZH,
+    "exam_rules_en": DEFAULT_EXAM_RULES_EN,
 }
 
 
@@ -431,6 +460,11 @@ class SubmissionCheckerApp:
         self.exam_end_time = None
         self.exam_timer = None
         self.exam_countdown_var = tk.StringVar(value="")
+        self.exam_rules = {
+            "zh": str(self.settings.get("exam_rules_zh") or DEFAULT_EXAM_RULES_ZH),
+            "en": str(self.settings.get("exam_rules_en") or DEFAULT_EXAM_RULES_EN),
+        }
+        self.rules_overlay = None
         self.status_var = tk.StringVar(value=tr("就緒"))
         self.banner_var = tk.StringVar(value=tr("尚未檢查"))
         self.count_vars = {
@@ -747,6 +781,12 @@ class SubmissionCheckerApp:
                                         style="Ghost.TButton", command=self.stop_exam_timer,
                                         state="disabled")
         self.exam_stop_btn.pack(side="left")
+        rules_row = ttk.Frame(body, style="Card.TFrame")
+        rules_row.pack(fill="x", pady=(8, 0))
+        ttk.Button(rules_row, text=tr("顯示測考規則"), style="Ghost.TButton",
+                   command=self.show_rules_overlay).pack(side="left", padx=(0, 6))
+        ttk.Button(rules_row, text=tr("編輯規則"), style="Ghost.TButton",
+                   command=self.focus_rules_tab).pack(side="left")
 
         # 7. 軟體更新
         body = self._card(parent, tr("⑤ 軟件更新"), CARD, NAVY)
@@ -845,6 +885,28 @@ class SubmissionCheckerApp:
             {"ok": GREEN},
         )
 
+        # 測考規則（老師可自行設定）
+        rules_tab = ttk.Frame(self.notebook)
+        self.notebook.add(rules_tab, text=tr("  測考規則  "))
+        rules_bar = ttk.Frame(rules_tab, style="Card.TFrame", padding=(12, 8, 12, 4))
+        rules_bar.pack(fill="x")
+        tk.Label(rules_bar, text=tr("測考規則"), bg=CARD, fg=NAVY,
+                 font=("Microsoft JhengHei", 12, "bold")).pack(side="left")
+        ttk.Button(rules_bar, text=tr("投屏顯示規則"), style="Ghost.TButton",
+                   command=self.show_rules_overlay).pack(side="right", padx=(6, 0))
+        ttk.Button(rules_bar, text=tr("恢復預設規則"), style="Ghost.TButton",
+                   command=self.restore_default_rules).pack(side="right", padx=(6, 0))
+        ttk.Button(rules_bar, text=tr("儲存規則"), style="Ghost.TButton",
+                   command=self.save_exam_rules).pack(side="right", padx=(6, 0))
+        tk.Label(rules_bar,
+                 text=tr("每行一條規則，可直接修改；按「儲存規則」或「儲存設定」保存。"),
+                 bg=CARD, fg=MUTED, font=("Microsoft JhengHei", 9)).pack(side="left", padx=(14, 0))
+        self.rules_text = ScrolledText(rules_tab, font=("Microsoft JhengHei", 12),
+                                       bg="#fbfcfe", fg="#1f2937", relief="flat",
+                                       padx=14, pady=12, wrap="word")
+        self.rules_text.pack(fill="both", expand=True)
+        self.rules_text.insert("1.0", self.exam_rules.get(get_lang(), DEFAULT_EXAM_RULES_ZH))
+
     def _make_tree(self, parent, columns, tags):
         frame = ttk.Frame(parent)
         frame.pack(fill="both", expand=True)
@@ -876,6 +938,17 @@ class SubmissionCheckerApp:
 
     def change_language(self, event=None):
         """切換介面語言並即時重建介面。"""
+        old_lang = get_lang()
+        try:
+            self.exam_rules[old_lang] = self.rules_text.get("1.0", "end").strip()
+        except Exception:
+            pass
+        if self.rules_overlay is not None:
+            try:
+                self.rules_overlay.destroy()
+            except Exception:
+                pass
+            self.rules_overlay = None
         lang = "en" if self.language_var.get() == "English" else "zh"
         set_lang(lang)
         self.settings["language"] = lang
@@ -1027,6 +1100,95 @@ class SubmissionCheckerApp:
         secs = int(remaining % 60)
         self.exam_countdown_var.set("%02d:%02d" % (mins, secs))
         self.exam_timer = self.root.after(500, self._exam_tick)
+
+    # ---- 測考規則（老師自行設定） ----
+    def _current_rules_text(self):
+        try:
+            return self.rules_text.get("1.0", "end").strip()
+        except Exception:
+            return ""
+
+    def _collect_rules(self):
+        """讀取目前規則分頁，每行一條，並存入對應語言。"""
+        lines = [ln.strip() for ln in self._current_rules_text().splitlines() if ln.strip()]
+        self.exam_rules[get_lang()] = "\n".join(lines)
+        return lines
+
+    def _rules_key(self):
+        return "exam_rules_en" if get_lang() == "en" else "exam_rules_zh"
+
+    def save_exam_rules(self):
+        lines = self._collect_rules()
+        if not lines:
+            messagebox.showwarning(tr("警告"), tr("規則為空，請至少輸入一條規則。"))
+            return
+        self.settings[self._rules_key()] = "\n".join(lines)
+        save_settings(self.settings)
+        self.status_var.set(tr("規則已儲存"))
+
+    def restore_default_rules(self):
+        default = DEFAULT_EXAM_RULES_EN if get_lang() == "en" else DEFAULT_EXAM_RULES_ZH
+        self.exam_rules[get_lang()] = default
+        self.rules_text.delete("1.0", "end")
+        self.rules_text.insert("1.0", default)
+        self.settings[self._rules_key()] = default
+        save_settings(self.settings)
+        self.status_var.set(tr("已恢復預設測考規則"))
+
+    def focus_rules_tab(self):
+        """切到「測考規則」分頁並聚焦文字框。"""
+        for i in range(self.notebook.index("end")):
+            if tr("測考規則") in self.notebook.tab(i, "text"):
+                self.notebook.select(i)
+                break
+        self.rules_text.focus_set()
+
+    def show_rules_overlay(self):
+        """獨立全視窗顯示測考規則，方便投屏給學生看。"""
+        lines = self._collect_rules()
+        if not lines:
+            messagebox.showwarning(tr("警告"), tr("規則為空，請至少輸入一條規則。"))
+            return
+        self._close_rules_overlay()
+        win = tk.Toplevel(self.root)
+        self.rules_overlay = win
+        win.title(tr("測考規則（投屏）"))
+        win.configure(bg="#1f2d4d")
+        try:
+            win.state("zoomed")
+        except Exception:
+            win.geometry("1100x760")
+        win.transient(self.root)
+
+        top = tk.Frame(win, bg="#1f2d4d")
+        top.pack(fill="x", padx=(36, 24), pady=(26, 12))
+        tk.Label(top, text=tr("測考規則"), bg="#1f2d4d", fg="white",
+                 font=("Microsoft JhengHei", 28, "bold")).pack(side="left")
+        ttk.Button(top, text=tr("關閉"), style="Ghost.TButton",
+                   command=self._close_rules_overlay).pack(side="right")
+        divider = tk.Frame(win, bg="#f59e0b", height=4)
+        divider.pack(fill="x", padx=36, pady=(0, 14))
+
+        body = tk.Frame(win, bg="#f4f6fa")
+        body.pack(fill="both", expand=True, padx=36, pady=(0, 26))
+        box = ScrolledText(body, font=("Microsoft JhengHei", 20),
+                           bg="white", fg="#1f2937", relief="flat",
+                           padx=28, pady=24, wrap="word")
+        box.pack(fill="both", expand=True)
+        box.tag_configure("rule", foreground="#1f2d4d", spacing3=14)
+        for idx, rule in enumerate(lines, 1):
+            box.insert("end", "%d.  %s\n" % (idx, rule), "rule")
+        box.configure(state="disabled")
+        win.bind("<Escape>", lambda e: self._close_rules_overlay())
+        win.protocol("WM_DELETE_WINDOW", self._close_rules_overlay)
+
+    def _close_rules_overlay(self, event=None):
+        if self.rules_overlay is not None:
+            try:
+                self.rules_overlay.destroy()
+            except Exception:
+                pass
+            self.rules_overlay = None
 
     def _apply_preset(self, exts):
         self.ext_var.set(exts)
@@ -1349,7 +1511,11 @@ class SubmissionCheckerApp:
             "machine_letter": self.machine_letter_var.get(),
             "machine_range_start": int(self.machine_start_var.get()),
             "machine_range_end": int(self.machine_end_var.get()),
+            "exam_rules_zh": self.exam_rules.get("zh", DEFAULT_EXAM_RULES_ZH),
+            "exam_rules_en": self.exam_rules.get("en", DEFAULT_EXAM_RULES_EN),
         }
+        self._collect_rules()
+        data[self._rules_key()] = "\n".join(self.exam_rules[get_lang()].splitlines())
         if save_settings(data):
             self.settings = data
             self.status_var.set(tr("設定已儲存"))
@@ -1486,6 +1652,7 @@ class SubmissionCheckerApp:
     def on_close(self):
         self.auto_running = False
         self.exam_running = False
+        self._close_rules_overlay()
         if self.auto_timer:
             try:
                 self.root.after_cancel(self.auto_timer)
