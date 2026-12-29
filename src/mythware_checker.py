@@ -6,6 +6,7 @@
 
 import os
 import sys
+import math
 import json
 import re
 import ssl
@@ -27,9 +28,20 @@ from i18n import tr, set_lang, get_lang
 
 
 APP_NAME = "極域提交檢查工具"
-APP_VERSION = "3.4"
+APP_VERSION = "3.5"
 EXE_NAME = "Mythware_Submission_Checker.exe"
 SETTINGS_FILE = "submission_checker_settings.json"
+
+# 粵華中學視覺識別：深藍盾牌、紅色十字與木棉、黃紅校旗、校訓「德修學講」
+SCHOOL_NAME = {"zh": "粵華中學", "en": "YUET WAH COLLEGE"}
+SCHOOL_MOTTO = {
+    "zh": "德修學講  ·  IN VIRTUTE SCIENTIA",
+    "en": "IN VIRTUTE SCIENTIA  ·  Virtue & Learning",
+}
+SCHOOL_SUB = {
+    "zh": "極域提交檢查工具  ·  Mythware Submission Checker",
+    "en": "Mythware Submission Checker  ·  Yuet Wah College",
+}
 
 PRESET_EXTS = (
     ("Word", ".docx,.doc"),
@@ -475,7 +487,7 @@ class SubmissionCheckerApp:
             "rate": tk.StringVar(value="0%"),
         }
 
-        root.title("%s  v%s" % (tr(APP_NAME), APP_VERSION))
+        root.title("%s · %s  v%s" % (SCHOOL_NAME[get_lang()], tr(APP_NAME), APP_VERSION))
         root.geometry("1240x900")
         root.minsize(1060, 760)
         self._center_root()
@@ -505,14 +517,17 @@ class SubmissionCheckerApp:
         except Exception:
             pass
 
-        BG = "#f4f6fa"
+        BG = "#f7f4ec"
         CARD = "#ffffff"
-        NAVY = "#1f2d4d"
-        NAVY2 = "#2c3e66"
-        BLUE = "#2f6fed"
+        NAVY = "#14315b"
+        NAVY2 = "#1e4072"
+        BLUE = "#1e4072"
+        GOLD = "#d4a017"
+        GOLD_LIGHT = "#f5df9e"
+        GOLD_PALE = "#f3ebd8"
+        RED = "#b22222"
         TEXT = "#1f2937"
         MUTED = "#6b7280"
-        RED = "#c0392b"
         ORANGE = "#b06000"
         GREEN = "#1e7d4f"
 
@@ -525,19 +540,19 @@ class SubmissionCheckerApp:
                         font=("Microsoft JhengHei", 11, "bold"))
         style.configure("Header.TLabel", background=NAVY, foreground="white",
                         font=("Microsoft JhengHei", 18, "bold"))
-        style.configure("SubHeader.TLabel", background=NAVY, foreground="#cbd5e1",
+        style.configure("SubHeader.TLabel", background=NAVY, foreground=GOLD_LIGHT,
                         font=("Microsoft JhengHei", 9))
-        style.configure("Version.TLabel", background=NAVY2, foreground="#dbeafe",
+        style.configure("Version.TLabel", background=NAVY2, foreground=GOLD_LIGHT,
                         font=("Consolas", 10, "bold"))
         style.configure("Status.TLabel", background=NAVY, foreground="#a7f3d0",
                         font=("Microsoft JhengHei", 10))
         style.configure("TButton", font=("Microsoft JhengHei", 10), padding=6)
         style.configure("Primary.TButton", font=("Microsoft JhengHei", 11, "bold"),
-                        foreground="white", background=BLUE, padding=(10, 8))
-        style.map("Primary.TButton", background=[("active", "#2258c9")])
+                        foreground="white", background=NAVY, padding=(10, 8))
+        style.map("Primary.TButton", background=[("active", RED)])
         style.configure("Ghost.TButton", font=("Microsoft JhengHei", 10),
-                        foreground=NAVY, background="#e8edf7", padding=(8, 6))
-        style.map("Ghost.TButton", background=[("active", "#d7e0f2")])
+                        foreground=NAVY, background=GOLD_PALE, padding=(8, 6))
+        style.map("Ghost.TButton", background=[("active", GOLD_LIGHT)])
         style.configure("TCheckbutton", background=CARD, foreground=TEXT,
                         font=("Microsoft JhengHei", 10))
         style.configure("TRadiobutton", background=CARD, foreground=TEXT,
@@ -546,59 +561,74 @@ class SubmissionCheckerApp:
         style.configure("TCombobox", padding=4, font=("Microsoft JhengHei", 10))
         style.configure("TNotebook", background=BG, borderwidth=0)
         style.configure("TNotebook.Tab", font=("Microsoft JhengHei", 10, "bold"),
-                        padding=(14, 8))
-        style.map("TNotebook.Tab", background=[("selected", CARD)], foreground=[("selected", NAVY)])
+                        padding=(14, 8), background=GOLD_PALE, foreground=NAVY)
+        style.map("TNotebook.Tab", background=[("selected", NAVY)],
+                  foreground=[("selected", GOLD_LIGHT)])
         style.configure("Treeview", font=("Microsoft JhengHei", 10), rowheight=27,
                         background=CARD, fieldbackground=CARD, foreground=TEXT)
         style.configure("Treeview.Heading", font=("Microsoft JhengHei", 10, "bold"),
-                        background="#e8edf7", foreground=NAVY)
-        style.map("Treeview", background=[("selected", "#dbeafe")])
+                        background=GOLD_PALE, foreground=NAVY)
+        style.map("Treeview", background=[("selected", "#f5df9e")])
 
         self.root.configure(background=BG)
 
-        # ----- 頂部標題列（用 pack/grid 配置，最大化時自動重排） -----
-        header = tk.Frame(self.root, bg=NAVY, height=96)
+        # ----- 頂部紅金校旗飾帶 -----
+        tk.Frame(self.root, bg=RED, height=4).pack(fill="x", side="top")
+        tk.Frame(self.root, bg=GOLD, height=3).pack(fill="x", side="top")
+
+        # ----- 頂部標題列（粵華中學風格，最大化時自動重排） -----
+        header = tk.Frame(self.root, bg=NAVY, height=112)
         header.pack(fill="x", side="top")
         header.pack_propagate(False)
+        lang = get_lang()
 
-        # 左：標題 + 副標題
+        # 左：校徽 + 校名 + 校訓
         title_box = tk.Frame(header, bg=NAVY)
-        title_box.pack(side="left", fill="y", padx=(22, 0), pady=14)
-        tk.Label(title_box, text=tr(APP_NAME), bg=NAVY, fg="white",
-                 font=("Microsoft JhengHei", 18, "bold")).pack(anchor="w")
-        tk.Label(title_box, text=tr("Mythware Submission Checker  ·  繳交情況一目了然"),
-                 bg=NAVY, fg="#cbd5e1", font=("Microsoft JhengHei", 9)).pack(anchor="w", pady=(4, 0))
+        title_box.pack(side="left", fill="y", padx=(18, 0), pady=12)
+        self._draw_crest(title_box, NAVY, GOLD, RED, 52, 62).pack(side="left", padx=(0, 12))
+        brand_box = tk.Frame(title_box, bg=NAVY)
+        brand_box.pack(side="left", fill="y")
+        tk.Label(brand_box, text=SCHOOL_NAME[lang], bg=NAVY, fg="white",
+                 font=("Microsoft JhengHei", 17, "bold")).pack(anchor="w")
+        tk.Label(brand_box, text=SCHOOL_SUB[lang], bg=NAVY, fg=GOLD_LIGHT,
+                 font=("Microsoft JhengHei", 9)).pack(anchor="w", pady=(1, 0))
+        tk.Label(brand_box, text=SCHOOL_MOTTO[lang], bg=NAVY, fg="#cbd5e1",
+                 font=("Microsoft JhengHei", 8)).pack(anchor="w", pady=(3, 0))
 
-        # 中：未交機器 banner（自動填充剩餘寬度）+ 考試倒數
+        # 中：未交機器 banner（金色左飾條，自動填充剩餘寬度）
         banner_box = tk.Frame(header, bg=NAVY2)
         banner_box.pack(side="left", fill="both", expand=True, padx=20, pady=14)
-        tk.Label(banner_box, text=tr("未交機器"), bg=NAVY2, fg="#93c5fd",
+        tk.Frame(banner_box, bg=GOLD, width=4).pack(side="left", fill="y")
+        banner_inner = tk.Frame(banner_box, bg=NAVY2)
+        banner_inner.pack(side="left", fill="both", expand=True)
+        tk.Label(banner_inner, text=tr("未交機器"), bg=NAVY2, fg=GOLD_LIGHT,
                  font=("Microsoft JhengHei", 9, "bold")).pack(anchor="w", padx=10, pady=(4, 0))
-        self.banner_label = tk.Label(banner_box, textvariable=self.banner_var, bg=NAVY2,
+        self.banner_label = tk.Label(banner_inner, textvariable=self.banner_var, bg=NAVY2,
                                      fg="#fecaca", font=("Microsoft JhengHei", 12, "bold"),
                                      anchor="w", padx=10, pady=3, wraplength=600, justify="left")
         self.banner_label.pack(fill="both", expand=True, padx=4, pady=(0, 4))
-        banner_box.bind("<Configure>", lambda e: self.banner_label.configure(wraplength=max(200, e.width - 24)))
+        banner_inner.bind("<Configure>", lambda e: self.banner_label.configure(wraplength=max(200, e.width - 24)))
 
-        # 右：語言 + 版本 + 狀態
+        # 右：考試倒數 + 語言 + 版本 + 狀態
         status_box = tk.Frame(header, bg=NAVY)
         status_box.pack(side="right", fill="y", padx=(0, 20), pady=14)
         self.exam_countdown_label = tk.Label(status_box, textvariable=self.exam_countdown_var,
-                                             bg="#7f1d1d", fg="white",
-                                             font=("Consolas", 16, "bold"), padx=10, pady=2)
+                                             bg="#8c1d18", fg=GOLD_LIGHT,
+                                             font=("Consolas", 16, "bold"), padx=10, pady=2,
+                                             highlightbackground=GOLD, highlightthickness=1)
         self.exam_countdown_label.pack(anchor="e", pady=(0, 4))
         self.exam_countdown_label.pack_forget()
         lang_box = tk.Frame(status_box, bg=NAVY)
         self.lang_box_ref = lang_box
         lang_box.pack(anchor="e", pady=(0, 4))
-        tk.Label(lang_box, text="語言 / Language", bg=NAVY, fg="#93c5fd",
+        tk.Label(lang_box, text="語言 / Language", bg=NAVY, fg=GOLD_LIGHT,
                  font=("Microsoft JhengHei", 9)).pack(side="left", padx=(0, 6))
         lang_combo = ttk.Combobox(lang_box, textvariable=self.language_var,
                                   values=("中文", "English"), state="readonly", width=8)
         lang_combo.pack(side="left")
         lang_combo.bind("<<ComboboxSelected>>", self.change_language)
         self.version_badge = tk.Label(status_box, text="  v%s  " % APP_VERSION,
-                                      bg=NAVY2, fg="#dbeafe", font=("Consolas", 10, "bold"))
+                                      bg=NAVY2, fg=GOLD_LIGHT, font=("Consolas", 10, "bold"))
         self.version_badge.pack(anchor="e")
         self.status_badge = tk.Label(status_box, textvariable=self.status_var,
                                      bg=NAVY, fg="#a7f3d0", font=("Microsoft JhengHei", 10),
@@ -643,19 +673,38 @@ class SubmissionCheckerApp:
         self._build_results(right, CARD, NAVY, BLUE, TEXT, MUTED, RED, ORANGE, GREEN)
 
     # ------------------------------------------------------------------
+    def _draw_crest(self, parent, bg, gold, red, w, h):
+        """以 Canvas 繪製粵華中學簡化盾徽：藍盾、紅十字、YW、木棉花。"""
+        c = tk.Canvas(parent, width=w, height=h, bg=bg, highlightthickness=0, bd=0)
+        cx = w / 2.0
+        pts = [4, 2, w - 4, 2, w - 4, h * 0.55, cx, h - 2, 4, h * 0.55]
+        c.create_polygon(pts, fill="#1e4072", outline=gold, width=2)
+        c.create_rectangle(cx - 2, 7, cx + 2, 20, fill=red, outline="")
+        c.create_rectangle(cx - 8, 11, cx + 8, 15, fill=red, outline="")
+        c.create_text(cx, 28, text="YW", fill=gold, font=("Georgia", 10, "bold"))
+        fy = 44
+        for angle in (0, 72, 144, 216, 288):
+            rad = math.radians(angle)
+            px = cx + 4.5 * math.cos(rad)
+            py = fy + 4.5 * math.sin(rad)
+            c.create_oval(px - 3, py - 4, px + 3, py + 4, fill=red, outline="")
+        c.create_oval(cx - 2.5, fy - 2.5, cx + 2.5, fy + 2.5, fill=gold, outline="")
+        return c
+
     def _card(self, parent, title, CARD, NAVY):
+        """學院風卡片：深藍標題列＋金色飾條。"""
+        GOLD = "#d4a017"
         frame = ttk.Frame(parent, style="Card.TFrame")
         frame.pack(fill="x", pady=(0, 10))
-        frame.configure(style="Card.TFrame")
-        # 以 Label 模擬卡片標題列
-        bar = tk.Frame(frame, bg=CARD, height=34)
+        bar = tk.Frame(frame, bg=NAVY, height=34)
         bar.pack(fill="x")
-        tk.Label(bar, text=title, bg=CARD, fg=NAVY,
+        tk.Label(bar, text=title, bg=NAVY, fg="#f5df9e",
                  font=("Microsoft JhengHei", 11, "bold")).pack(side="left", padx=12, pady=7)
-        sep = tk.Frame(frame, bg="#e5e7eb", height=1)
-        sep.pack(fill="x")
-        body = ttk.Frame(frame, style="Card.TFrame", padding=(12, 10, 12, 12))
-        body.pack(fill="both", expand=True)
+        row = tk.Frame(frame, bg=CARD)
+        row.pack(fill="both", expand=True)
+        tk.Frame(row, bg=GOLD, width=4).pack(side="left", fill="y")
+        body = ttk.Frame(row, style="Card.TFrame", padding=(12, 10, 12, 12))
+        body.pack(side="left", fill="both", expand=True)
         return body
 
     def _build_controls(self, parent, CARD, NAVY, BLUE, MUTED, RED, ORANGE, GREEN, action):
@@ -761,8 +810,8 @@ class SubmissionCheckerApp:
         tk.Label(alert_row, text=tr("（無法識別 = 檔名沒有正確的 (機器名稱)_ 格式）"),
                  bg=CARD, fg=MUTED, font=("Microsoft JhengHei", 9)).pack(anchor="w", pady=(4, 0))
 
-        # 6. 考試計時模式
-        body = self._card(parent, tr("⑥ 考試計時模式"), CARD, NAVY)
+        # 5. 考試計時模式
+        body = self._card(parent, tr("⑤ 考試計時模式"), CARD, NAVY)
         ttk.Checkbutton(body, text=tr("啟用考試模式"),
                         variable=self.exam_mode_var,
                         command=self.toggle_exam_mode).pack(anchor="w")
@@ -788,8 +837,8 @@ class SubmissionCheckerApp:
         ttk.Button(rules_row, text=tr("編輯規則"), style="Ghost.TButton",
                    command=self.focus_rules_tab).pack(side="left")
 
-        # 7. 軟體更新
-        body = self._card(parent, tr("⑤ 軟件更新"), CARD, NAVY)
+        # 6. 軟體更新
+        body = self._card(parent, tr("⑥ 軟件更新"), CARD, NAVY)
         src_row = ttk.Frame(body, style="Card.TFrame")
         src_row.pack(fill="x")
         tk.Label(src_row, text=tr("來源："), bg=CARD, fg="#374151",
@@ -816,25 +865,28 @@ class SubmissionCheckerApp:
 
     # ------------------------------------------------------------------
     def _build_results(self, parent, CARD, NAVY, BLUE, TEXT, MUTED, RED, ORANGE, GREEN):
-        # 摘要卡片
-        summary = ttk.Frame(parent, style="Card.TFrame")
-        summary.pack(fill="x", pady=(0, 10))
+        # 摘要帶（深藍底＋金色分隔，呼應校徽與校旗）
+        GOLD = "#d4a017"
+        GOLD_LIGHT = "#f5df9e"
+        summary = tk.Frame(parent, bg=NAVY)
+        summary.pack(fill="x", pady=(0, 12))
 
         cards = [
-            (tr("應提交"), "expected", NAVY),
-            (tr("已提交"), "submitted", GREEN),
-            (tr("未提交"), "missing", RED),
-            (tr("格式錯誤"), "wrong", ORANGE),
-            (tr("提交率"), "rate", BLUE),
+            (tr("應提交"), "expected", "white"),
+            (tr("已提交"), "submitted", "#86efac"),
+            (tr("未提交"), "missing", "#fca5a5"),
+            (tr("格式錯誤"), "wrong", "#fcd34d"),
+            (tr("提交率"), "rate", "#fde68a"),
         ]
         for i, (label, key, color) in enumerate(cards):
-            box = tk.Frame(summary, bg=CARD, bd=1, relief="solid", highlightbackground="#e5e7eb")
-            box.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 5, 0))
-            summary.columnconfigure(i, weight=1)
-            tk.Label(box, text=label, bg=CARD, fg=MUTED,
-                     font=("Microsoft JhengHei", 9)).pack(pady=(10, 0))
-            tk.Label(box, textvariable=self.count_vars[key], bg=CARD, fg=color,
-                     font=("Consolas", 20, "bold")).pack(pady=(2, 10))
+            if i:
+                tk.Frame(summary, bg=GOLD, width=1).pack(side="left", fill="y", pady=10)
+            box = tk.Frame(summary, bg=NAVY)
+            box.pack(side="left", fill="x", expand=True)
+            tk.Label(box, text=label, bg=NAVY, fg=GOLD_LIGHT,
+                     font=("Microsoft JhengHei", 10)).pack(pady=(10, 0))
+            tk.Label(box, textvariable=self.count_vars[key], bg=NAVY, fg=color,
+                     font=("Consolas", 22, "bold")).pack(pady=(2, 10))
 
         # 分頁
         self.notebook = ttk.Notebook(parent)
@@ -974,7 +1026,7 @@ class SubmissionCheckerApp:
         # 銷毀所有子控件並重建
         for w in self.root.winfo_children():
             w.destroy()
-        self.root.title("%s  v%s" % (tr(APP_NAME), APP_VERSION))
+        self.root.title("%s · %s  v%s" % (SCHOOL_NAME[get_lang()], tr(APP_NAME), APP_VERSION))
         self._build_ui()
         # 還原資料
         self.folder_var.set(folder)
@@ -1150,34 +1202,54 @@ class SubmissionCheckerApp:
             messagebox.showwarning(tr("警告"), tr("規則為空，請至少輸入一條規則。"))
             return
         self._close_rules_overlay()
+        NAVY = "#14315b"
+        GOLD = "#d4a017"
+        GOLD_LIGHT = "#f5df9e"
+        RED = "#b22222"
+        lang = get_lang()
         win = tk.Toplevel(self.root)
         self.rules_overlay = win
-        win.title(tr("測考規則（投屏）"))
-        win.configure(bg="#1f2d4d")
+        win.title(tr("測考規則（投屏）") + "  ·  " + SCHOOL_NAME[lang])
+        win.configure(bg=NAVY)
         try:
             win.state("zoomed")
         except Exception:
             win.geometry("1100x760")
         win.transient(self.root)
 
-        top = tk.Frame(win, bg="#1f2d4d")
-        top.pack(fill="x", padx=(36, 24), pady=(26, 12))
-        tk.Label(top, text=tr("測考規則"), bg="#1f2d4d", fg="white",
-                 font=("Microsoft JhengHei", 28, "bold")).pack(side="left")
+        tk.Frame(win, bg=RED, height=5).pack(fill="x", side="top")
+        tk.Frame(win, bg=GOLD, height=3).pack(fill="x", side="top")
+
+        top = tk.Frame(win, bg=NAVY)
+        top.pack(fill="x", padx=(36, 24), pady=(22, 10))
+        self._draw_crest(top, NAVY, GOLD, RED, 44, 52).pack(side="left", padx=(0, 14))
+        brand = tk.Frame(top, bg=NAVY)
+        brand.pack(side="left")
+        tk.Label(brand, text=SCHOOL_NAME[lang], bg=NAVY, fg="white",
+                 font=("Microsoft JhengHei", 18, "bold")).pack(anchor="w")
+        tk.Label(brand, text=SCHOOL_MOTTO[lang], bg=NAVY, fg=GOLD_LIGHT,
+                 font=("Microsoft JhengHei", 9)).pack(anchor="w", pady=(2, 0))
+        tk.Label(top, text=tr("測考規則"), bg=NAVY, fg=GOLD_LIGHT,
+                 font=("Microsoft JhengHei", 26, "bold")).pack(side="left", padx=(40, 0))
         ttk.Button(top, text=tr("關閉"), style="Ghost.TButton",
                    command=self._close_rules_overlay).pack(side="right")
-        divider = tk.Frame(win, bg="#f59e0b", height=4)
-        divider.pack(fill="x", padx=36, pady=(0, 14))
 
-        body = tk.Frame(win, bg="#f4f6fa")
-        body.pack(fill="both", expand=True, padx=36, pady=(0, 26))
+        footer = tk.Frame(win, bg=NAVY)
+        footer.pack(fill="x", side="bottom", padx=36, pady=(0, 12))
+        tk.Label(footer, text=SCHOOL_MOTTO[lang], bg=NAVY, fg=GOLD_LIGHT,
+                 font=("Microsoft JhengHei", 10)).pack(side="right")
+
+        body = tk.Frame(win, bg="#f7f4ec")
+        body.pack(fill="both", expand=True, padx=36, pady=(0, 10))
         box = ScrolledText(body, font=("Microsoft JhengHei", 20),
                            bg="white", fg="#1f2937", relief="flat",
                            padx=28, pady=24, wrap="word")
         box.pack(fill="both", expand=True)
-        box.tag_configure("rule", foreground="#1f2d4d", spacing3=14)
+        box.tag_configure("num", foreground=RED, font=("Microsoft JhengHei", 20, "bold"))
+        box.tag_configure("rule", foreground=NAVY, spacing3=16)
         for idx, rule in enumerate(lines, 1):
-            box.insert("end", "%d.  %s\n" % (idx, rule), "rule")
+            box.insert("end", "%d.  " % idx, "num")
+            box.insert("end", rule + "\n", "rule")
         box.configure(state="disabled")
         win.bind("<Escape>", lambda e: self._close_rules_overlay())
         win.protocol("WM_DELETE_WINDOW", self._close_rules_overlay)
