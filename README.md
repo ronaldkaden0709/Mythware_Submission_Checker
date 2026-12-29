@@ -2,7 +2,7 @@
 
 一個給粵華中學老師用的桌面工具：掃描極域電子教室收集到的作業資料夾，對照機器清單，即時顯示誰已交、誰未交、哪些檔案格式錯誤，並可通知老師檢查異常檔名。介面融入校徽（深藍盾牌、紅十字、木棉花）、紅金校旗與校訓「德修學講 · IN VIRTUTE SCIENTIA」。
 
-- **版本：** v3.5
+- **版本：** v3.6
 - **平台：** Windows 10 / 11（單一 exe，免安裝）
 - **介面：** 繁體中文／英文，可即時切換
 
@@ -195,7 +195,7 @@ exe 同目錄的 `submission_checker_settings.json`：
 
 啟動時若 `auto_check_update` 為 `true`，背景檢查到新版本才會彈窗問是否更新，可選「否」略過，之後仍可手動更新。檢查失敗不會打擾使用者。
 
-> v3.5 已推送到 [GitHub Release](https://github.com/ronaldkaden0709/Mythware_Submission_Checker/releases/tag/v3.5)，程式內「檢查更新」可抓到新版。
+> v3.6 已推送到 [GitHub Release](https://github.com/ronaldkaden0709/Mythware_Submission_Checker/releases/tag/v3.6)，程式內「檢查更新」可抓到新版。
 
 
 
@@ -208,6 +208,7 @@ exe 同目錄的 `submission_checker_settings.json`：
 - `src/mythware_checker.py` — 主程式（掃描、介面、更新、匯出）
 - `src/i18n.py` — 中英翻譯對照
 - `src/alert.mp3` — 內嵌提示音
+- `src/crest.png` — 內嵌粵華中學正式校徽（透明底 PNG）
 
 建置環境：Python 3.8 + PyInstaller 3.6（系統 Python 位於 `C:\Program Files\python`）。
 
@@ -215,6 +216,7 @@ exe 同目錄的 `submission_checker_settings.json`：
 pyinstaller --onefile --noconsole \
   --name Mythware_Submission_Checker \
   --add-data "C:/absolute/path/to/src/alert.mp3;." \
+  --add-data "C:/absolute/path/to/src/crest.png;." \
   src/mythware_checker.py
 ```
 

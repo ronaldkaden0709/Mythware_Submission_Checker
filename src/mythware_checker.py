@@ -6,7 +6,6 @@
 
 import os
 import sys
-import math
 import json
 import re
 import ssl
@@ -28,7 +27,7 @@ from i18n import tr, set_lang, get_lang
 
 
 APP_NAME = "極域提交檢查工具"
-APP_VERSION = "3.5"
+APP_VERSION = "3.6"
 EXE_NAME = "Mythware_Submission_Checker.exe"
 SETTINGS_FILE = "submission_checker_settings.json"
 
@@ -585,7 +584,7 @@ class SubmissionCheckerApp:
         # 左：校徽 + 校名 + 校訓
         title_box = tk.Frame(header, bg=NAVY)
         title_box.pack(side="left", fill="y", padx=(18, 0), pady=12)
-        self._draw_crest(title_box, NAVY, GOLD, RED, 52, 62).pack(side="left", padx=(0, 12))
+        tk.Label(title_box, image=self._crest_photo(4), bg=NAVY, bd=0).pack(side="left", padx=(0, 12))
         brand_box = tk.Frame(title_box, bg=NAVY)
         brand_box.pack(side="left", fill="y")
         tk.Label(brand_box, text=SCHOOL_NAME[lang], bg=NAVY, fg="white",
@@ -673,23 +672,20 @@ class SubmissionCheckerApp:
         self._build_results(right, CARD, NAVY, BLUE, TEXT, MUTED, RED, ORANGE, GREEN)
 
     # ------------------------------------------------------------------
-    def _draw_crest(self, parent, bg, gold, red, w, h):
-        """以 Canvas 繪製粵華中學簡化盾徽：藍盾、紅十字、YW、木棉花。"""
-        c = tk.Canvas(parent, width=w, height=h, bg=bg, highlightthickness=0, bd=0)
-        cx = w / 2.0
-        pts = [4, 2, w - 4, 2, w - 4, h * 0.55, cx, h - 2, 4, h * 0.55]
-        c.create_polygon(pts, fill="#1e4072", outline=gold, width=2)
-        c.create_rectangle(cx - 2, 7, cx + 2, 20, fill=red, outline="")
-        c.create_rectangle(cx - 8, 11, cx + 8, 15, fill=red, outline="")
-        c.create_text(cx, 28, text="YW", fill=gold, font=("Georgia", 10, "bold"))
-        fy = 44
-        for angle in (0, 72, 144, 216, 288):
-            rad = math.radians(angle)
-            px = cx + 4.5 * math.cos(rad)
-            py = fy + 4.5 * math.sin(rad)
-            c.create_oval(px - 3, py - 4, px + 3, py + 4, fill=red, outline="")
-        c.create_oval(cx - 2.5, fy - 2.5, cx + 2.5, fy + 2.5, fill=gold, outline="")
-        return c
+    def _crest_photo(self, subsample=5):
+        """載入內嵌的粵華中學正式校徽（透明底 PNG，支援 PyInstaller 單檔）。"""
+        if not hasattr(self, "_crest_cache"):
+            self._crest_cache = {}
+        key = ("crest", subsample)
+        if key not in self._crest_cache:
+            base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+            path = os.path.join(base, "crest.png")
+            try:
+                img = tk.PhotoImage(file=path).subsample(subsample, subsample)
+            except Exception:
+                img = None
+            self._crest_cache[key] = img
+        return self._crest_cache[key]
 
     def _card(self, parent, title, CARD, NAVY):
         """學院風卡片：深藍標題列＋金色飾條。"""
@@ -1222,7 +1218,7 @@ class SubmissionCheckerApp:
 
         top = tk.Frame(win, bg=NAVY)
         top.pack(fill="x", padx=(36, 24), pady=(22, 10))
-        self._draw_crest(top, NAVY, GOLD, RED, 44, 52).pack(side="left", padx=(0, 14))
+        tk.Label(top, image=self._crest_photo(5), bg=NAVY, bd=0).pack(side="left", padx=(0, 14))
         brand = tk.Frame(top, bg=NAVY)
         brand.pack(side="left")
         tk.Label(brand, text=SCHOOL_NAME[lang], bg=NAVY, fg="white",

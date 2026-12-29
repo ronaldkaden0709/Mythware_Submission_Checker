@@ -13,6 +13,7 @@ spec_*/
 
 # Screenshots / previews
 *.png
+!src/crest.png
 
 # Local settings (contains personal paths)
 src/submission_checker_settings.json
