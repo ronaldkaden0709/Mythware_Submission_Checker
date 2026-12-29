@@ -27,7 +27,7 @@ from i18n import tr, set_lang, get_lang
 
 
 APP_NAME = "極域提交檢查工具"
-APP_VERSION = "3.6"
+APP_VERSION = "3.7"
 EXE_NAME = "Mythware_Submission_Checker.exe"
 SETTINGS_FILE = "submission_checker_settings.json"
 
@@ -61,8 +61,8 @@ DEFAULT_EXAM_RULES_ZH = "\n".join([
     "必須獨立作答，不得抄襲、傳遞答案或協助他人作答，違者按測考違規處理。",
     "不得擅自離開座位；如有需要，請舉手示意監考老師。",
     "未經許可不得使用 USB 手指、雲端硬碟或其他檔案傳輸工具，違者按測考違規處理。",
-    "請按指定檔名格式及時提交檔案，格式錯誤或逾期提交可能視為未交並按測考違規處理。",
-    "考試時間結束後請立即停止作答，留在原位等候老師指示。",
+    "請按指定檔名格式及時提交檔案，格式錯誤或逾期提交可能視為未交並按0分處理。",
+    "考試時間結束後請立即停止作答，留在原位等候老師指示，未及時停筆者，一律按測考違規處理。",
     "必須遵守監考老師的一切指示。",
 ])
 
@@ -74,10 +74,26 @@ DEFAULT_EXAM_RULES_EN = "\n".join([
     "Work independently. Copying, sharing answers or helping others is prohibited and will be dealt with as exam misconduct.",
     "Do not leave your seat without permission. Raise your hand if you need assistance.",
     "USB drives, cloud storage and other file-transfer tools are prohibited unless authorised. Violators will be dealt with as exam misconduct.",
-    "Submit your file on time using the required filename format. Incorrect or late submissions may be treated as missing or as exam misconduct.",
-    "Stop writing immediately when time is up and remain seated until instructed.",
+    "Submit your file on time using the required filename format. Incorrect or late submissions may be treated as missing and awarded zero marks.",
+    "Stop writing immediately when time is up and remain seated until instructed. Failure to stop on time will be dealt with as exam misconduct.",
     "Follow all instructions given by the invigilating teacher.",
 ])
+
+# v3.6 舊版預設規則，用於自動升級尚未自訂規則的舊設定檔
+OLD_DEFAULT_RULES_ZH = DEFAULT_EXAM_RULES_ZH.replace(
+    "格式錯誤或逾期提交可能視為未交並按0分處理。",
+    "格式錯誤或逾期提交可能視為未交並按測考違規處理。",
+).replace(
+    "考試時間結束後請立即停止作答，留在原位等候老師指示，未及時停筆者，一律按測考違規處理。",
+    "考試時間結束後請立即停止作答，留在原位等候老師指示。",
+)
+OLD_DEFAULT_RULES_EN = DEFAULT_EXAM_RULES_EN.replace(
+    "treated as missing and awarded zero marks.",
+    "treated as missing or as exam misconduct.",
+).replace(
+    " Failure to stop on time will be dealt with as exam misconduct.",
+    "",
+)
 
 DEFAULT_SETTINGS = {
     "folder": "",
@@ -123,6 +139,11 @@ def load_settings():
                 data = json.load(f)
             if isinstance(data, dict):
                 settings.update(data)
+            # 舊版預設規則自動升級；若老師已自訂規則則保留不改
+            if settings.get("exam_rules_zh") == OLD_DEFAULT_RULES_ZH:
+                settings["exam_rules_zh"] = DEFAULT_EXAM_RULES_ZH
+            if settings.get("exam_rules_en") == OLD_DEFAULT_RULES_EN:
+                settings["exam_rules_en"] = DEFAULT_EXAM_RULES_EN
         except Exception:
             pass
     return settings
