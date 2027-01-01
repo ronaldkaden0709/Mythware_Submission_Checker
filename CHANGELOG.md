@@ -5,6 +5,16 @@
 
 ---
 
+## v3.8 — 2027-01-01
+
+- **修復「更新失敗：GitHub 倉庫沒有任何 release 或 tag」**：
+  - 根本原因：`url_get()` 與 `_do_update()` 對 `urllib.request.OpenerDirector.open()` 傳入不支援的 `context` 參數，導致所有 GitHub API 請求拋出 `TypeError` 並被靜默吞掉，誤報成「沒有任何 release 或 tag」
+  - 改為新增 `build_opener()`，把 SSL `context` 放在 `HTTPSHandler(context=ctx)`，再呼叫 `opener.open(req, timeout=...)`
+  - 更新檢查失敗時不再誤報，會顯示實際連線錯誤訊息（中英雙語）
+- 實測 `get_github_release_info()` 成功取得 `v3.7` 與 exe 下載網址
+
+---
+
 ## v3.7 — 2026-12-29
 
 - **更新測考規則預設內容**（依老師指定）：
@@ -142,7 +152,8 @@
 
 | 版本 | 說明 |
 |---|---|
-| 3.7 | 目前版本（測考規則預設內容更新） |
+| 3.8 | 目前版本（修復 GitHub 更新檢查） |
+| 3.7 | 測考規則預設內容更新（已上傳 GitHub Release） |
 | 3.6 | 正式校徽修正（已上傳 GitHub Release） |
 | 3.5 | 粵華中學風格＋全新排版（已上傳 GitHub Release） |
 | 3.4 | 測考規則＋投屏顯示（已上傳 GitHub Release） |
@@ -152,4 +163,4 @@
 | 3.0 | 原 exe 內部顯示的版本號 |
 | 1.1 | 原 GitHub release 顯示的版本號 |
 
-> v3.7 已推送到 GitHub Release，程式內「檢查更新」可抓到新版。
+> v3.8 已推送到 GitHub Release，程式內「檢查更新」可抓到新版。

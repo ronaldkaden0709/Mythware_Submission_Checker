@@ -11,6 +11,7 @@ TRANSLATIONS = {
         "壓縮": "Archive",
         "（無法識別）": "(Unidentified)",
         "GitHub 倉庫沒有任何 release 或 tag。": "No releases or tags found in the GitHub repository.",
+        "無法連線至 GitHub：": "Unable to connect to GitHub: ",
         "找不到 version.txt：": "version.txt not found: ",
         "遠端版本: ": "Remote version: ",
         "更新資料夾內找不到 exe：": "No exe found in the update folder: ",

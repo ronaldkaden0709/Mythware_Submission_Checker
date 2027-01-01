@@ -27,7 +27,7 @@ from i18n import tr, set_lang, get_lang
 
 
 APP_NAME = "極域提交檢查工具"
-APP_VERSION = "3.7"
+APP_VERSION = "3.8"
 EXE_NAME = "Mythware_Submission_Checker.exe"
 SETTINGS_FILE = "submission_checker_settings.json"
 
@@ -289,15 +289,20 @@ def get_system_proxy():
         return {}
 
 
+def build_opener(ctx=None, proxies=None):
+    """建立帶 SSL context 與系統代理的 opener（context 必須放在 HTTPSHandler）。"""
+    handlers = [urllib.request.ProxyHandler(proxies if proxies else {})]
+    if ctx is not None:
+        handlers.append(urllib.request.HTTPSHandler(context=ctx))
+    return urllib.request.build_opener(*handlers)
+
+
 def url_get(url, timeout=10, headers=None):
     req = urllib.request.Request(url, headers=headers or {"User-Agent": "MythwareChecker/" + APP_VERSION})
     ctx = build_ssl_context()
     proxies = get_system_proxy()
-    if proxies:
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler(proxies))
-    else:
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(req, timeout=timeout, context=ctx) as resp:
+    opener = build_opener(ctx, proxies)
+    with opener.open(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
 
@@ -355,6 +360,7 @@ def github_headers():
 
 
 def get_github_release_info(info):
+    last_err = None
     url = "https://api.github.com/repos/%s/%s/releases/latest" % (info["owner"], info["repo"])
     try:
         raw = url_get(url, timeout=12, headers=github_headers())
@@ -367,15 +373,17 @@ def get_github_release_info(info):
         version = data.get("name") or data.get("tag_name") or ""
         if exe_url:
             return version, exe_url
-    except Exception:
-        pass
+    except Exception as e:
+        last_err = e
     try:
         url = "https://api.github.com/repos/%s/%s/tags" % (info["owner"], info["repo"])
         data = json.loads(url_get(url, timeout=12, headers=github_headers()))
         if isinstance(data, list) and data:
             return data[0].get("name", ""), ""
-    except Exception:
-        pass
+    except Exception as e:
+        last_err = e
+    if last_err is not None:
+        raise RuntimeError(tr("無法連線至 GitHub：") + str(last_err)[:120])
     raise RuntimeError(tr("GitHub 倉庫沒有任何 release 或 tag。"))
 
 
@@ -1706,10 +1714,8 @@ class SubmissionCheckerApp:
                     req = urllib.request.Request(exe_url, headers=github_headers())
                     ctx = build_ssl_context()
                     proxies = get_system_proxy()
-                    opener = urllib.request.build_opener(
-                        urllib.request.ProxyHandler(proxies) if proxies else urllib.request.ProxyHandler({})
-                    )
-                    with opener.open(req, timeout=180, context=ctx) as resp, open(tmp, "wb") as f:
+                    opener = build_opener(ctx, proxies)
+                    with opener.open(req, timeout=180) as resp, open(tmp, "wb") as f:
                         while True:
                             chunk = resp.read(100000)
                             if not chunk:
